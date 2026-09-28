@@ -19,7 +19,12 @@ DEPENDS:remove:kera = "vslam"
 DEPENDS:remove:alor = "vslam"
 DEPENDS:remove:vienna = "vslam"
 DEPENDS:remove:sun = "vslam"
+DEPENDS:remove:qrbx210-rbx = "vslam"
 DEPENDS:append:qcs6490 = " rv"
+
+# QVX backend: compile-time dependency on qcom-qvx headers + libraries.
+# Supported platforms: qrbx210-rbx (RB2LE2.0).
+DEPENDS:append:qrbx210-rbx = " qti-vision-ext-sdk"
 
 FILESPATH =+ "${WORKSPACE}/vendor/qcom/opensource/gst-plugins-qti-oss/:"
 
