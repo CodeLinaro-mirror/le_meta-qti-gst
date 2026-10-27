@@ -1,0 +1,110 @@
+From 910bf029b66daaa50269a9e026285d43fe7d01d4 Mon Sep 17 00:00:00 2001
+From: Ishu Raj <quic_iraj@quicinc.com>
+Date: Fri, 28 Mar 2025 18:50:05 +0530
+Subject: [PATCH] gstreamer1.0: Add meson option to build all plugins
+
+- Default value is to build all plugins
+- If reduced set of projects is selected, then only below are built:
+    gst
+    libs/gst/base
+    plugins/elements
+
+Upstream-Status: Inappropriate [Qualcomm specific]
+Signed-off-by: Ishu Raj <quic_iraj@quicinc.com>
+---
+diff --git a/libs/gst/meson.build b/libs/gst/meson.build
+index 33ecc2c..0a839e0 100644
+--- a/libs/gst/meson.build
++++ b/libs/gst/meson.build
+@@ -1,10 +1,14 @@
+ subdir('base')
+-subdir('controller')
+-subdir('net')
+-subdir('helpers')
+ 
+-if get_option('check').disabled()
+-  gst_check_dep = dependency('', required : false)
+-else
+-  subdir('check')
++if build_all_plugins
++  subdir('controller')
++  subdir('net')
++  subdir('helpers')
++
++  if get_option('check').disabled()
++    gst_check_dep = dependency('', required : false)
++  else
++    subdir('check')
++  endif
+ endif
++
+diff --git a/meson.build b/meson.build
+index a534231..979d1cf 100644
+--- a/meson.build
++++ b/meson.build
+@@ -695,23 +695,27 @@ else
+ endif
+ 
+ gst_libraries = []
++build_all_plugins = get_option('build-all-plugins')
++
+ subdir('cmake')
+ subdir('gst')
+ subdir('libs')
+ subdir('plugins')
+-subdir('tools')
+-subdir('tests')
+-subdir('data')
+-subdir('docs')
++if build_all_plugins
++  subdir('tools')
++  subdir('tests')
++  subdir('data')
++  subdir('docs')
++
++  # xgettext is optional (on Windows for instance)
++  if find_program('xgettext', required : get_option('nls')).found()
++    cdata.set('ENABLE_NLS', 1)
++    subdir('po')
++  endif
+ 
+-# xgettext is optional (on Windows for instance)
+-if find_program('xgettext', required : get_option('nls')).found()
+-  cdata.set('ENABLE_NLS', 1)
+-  subdir('po')
++  subdir('scripts')
+ endif
+ 
+-subdir('scripts')
+-
+ # Set release date
+ if gst_version_nano == 0
+   extract_release_date = find_program('scripts/extract-release-date-from-doap-file.py')
+diff --git a/meson.options b/meson.options
+index 39255cf..9624bd3 100644
+--- a/meson.options
++++ b/meson.options
+@@ -42,6 +42,9 @@ option('package-origin', type : 'string', value : 'Unknown package origin', yiel
+        description : 'package origin URL to use in plugins')
+ option('doc', type : 'feature', value : 'auto', yield: true,
+        description: 'Enable documentation.')
++option('build-all-plugins', type : 'boolean', value : true,
++       yield : true,
++       description : 'Enable build of all plugins')
+ option('glib_debug', type : 'feature', value : 'auto', yield : true, description : 'Enable GLib debug infrastructure (see docs/macros.txt)')
+ option('glib_assert', type : 'boolean', value : true, yield : true, description : 'Enable GLib assertion (see docs/macros.txt)',
+   deprecated: {'enabled' : 'true', 'disabled' : 'false', 'auto' : 'false'},
+diff --git a/plugins/meson.build b/plugins/meson.build
+index 12c95c3..ddfd26a 100644
+--- a/plugins/meson.build
++++ b/plugins/meson.build
+@@ -1,4 +1,8 @@
+ plugins = []
+ plugin_sources = {}
++
+ subdir('elements')
+-subdir('tracers')
++
++if build_all_plugins
++  subdir('tracers')
++endif

@@ -1,0 +1,60 @@
+From fba2a51b77292f0c30a0bed4d8d362057539b045 Mon Sep 17 00:00:00 2001
+From: Pratik Pachange <quic_ppachang@quicinc.com>
+Date: Fri, 28 Mar 2025 09:18:53 +0000
+Subject: [PATCH] v4l2: Drop empty (bytesused 0) buffers
+
+Upstream-Status: Pending
+
+Signed-off-by: Pratik Pachange <quic_ppachang@quicinc.com>
+---
+diff --git a/sys/v4l2/gstv4l2bufferpool.c b/sys/v4l2/gstv4l2bufferpool.c
+index f0bb6d1..cf17157 100644
+--- a/sys/v4l2/gstv4l2bufferpool.c
++++ b/sys/v4l2/gstv4l2bufferpool.c
+@@ -1351,6 +1351,8 @@ gst_v4l2_buffer_pool_dqbuf (GstV4l2BufferPool * pool, GstBuffer ** buffer,
+         outbuf, group->buffer.sequence, group->buffer.index, group->mem[i],
+         group->planes[i].bytesused, i, group->buffer.flags,
+         GST_TIME_ARGS (timestamp), pool->num_queued, outbuf, old_buffer_state);
++    if (group->planes[i].bytesused == 0)
++        GST_BUFFER_FLAG_SET (outbuf, GST_BUFFER_FLAG_DROPPABLE);
+ 
+     if (GST_VIDEO_INFO_FORMAT (&pool->caps_info.vinfo) ==
+         GST_VIDEO_FORMAT_ENCODED)
+@@ -2008,7 +2010,11 @@ gst_v4l2_buffer_pool_process (GstV4l2BufferPool * pool, GstBuffer ** buf,
+             if (GST_VIDEO_INFO_FORMAT (&pool->caps_info.vinfo) !=
+                 GST_VIDEO_FORMAT_ENCODED && size < pool->size)
+               goto buffer_truncated;
+-
++             
++            if (GST_BUFFER_FLAG_IS_SET (*buf, GST_BUFFER_FLAG_DROPPABLE)) {
++	        GST_BUFFER_FLAG_UNSET (*buf, GST_BUFFER_FLAG_DROPPABLE);
++  	      goto drop_buffer;
++}
+             num_queued = g_atomic_int_get (&pool->num_queued);
+             GST_TRACE_OBJECT (pool, "Only %i buffer left in the capture queue.",
+                 num_queued);
+@@ -2072,6 +2078,10 @@ gst_v4l2_buffer_pool_process (GstV4l2BufferPool * pool, GstBuffer ** buf,
+ 
+           if (ret != GST_FLOW_OK)
+             goto copy_failed;
++          if (GST_BUFFER_FLAG_IS_SET (tmp, GST_BUFFER_FLAG_DROPPABLE)) {
++  	    GST_BUFFER_FLAG_UNSET (tmp, GST_BUFFER_FLAG_DROPPABLE);
++            goto drop_buffer;
++	  }
+           break;
+         }
+ 
+@@ -2279,6 +2289,13 @@ buffer_truncated:
+     *buf = NULL;
+     return GST_V4L2_FLOW_CORRUPTED_BUFFER;
+   }
++drop_buffer:
++{
++  GST_WARNING_OBJECT (pool, "dropping 0 length buffer");
++  gst_buffer_unref (*buf);
++  *buf = NULL;
++  return GST_V4L2_FLOW_CORRUPTED_BUFFER;
++}
+ eos:
+   {
+     GST_DEBUG_OBJECT (pool, "end of sequence reached");
